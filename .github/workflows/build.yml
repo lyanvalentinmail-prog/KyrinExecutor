@@ -83,7 +83,21 @@ jobs:
         run: ./scripts/fetch_luau.sh
 
       - name: Verificar Kotlin (Android Lint + unit tests)
-        run: ./gradlew lintDebug testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew lintDebug testDebugUnitTest --stacktrace 2>&1 | tee gradle-check.log
+          status=${PIPESTATUS[0]}
+          if [ "${status}" -ne 0 ]; then
+            {
+              echo "### Verificación Kotlin falló (exit ${status})"
+              echo '```'
+              grep -E "^e: |error:|FAILURE:|What went wrong|> Task .* FAILED|expected:|tests? failed|Check failed|junit.framework|AssertionError|Exception" -A 4 gradle-check.log | tail -120
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            grep -E "^e: |error:|FAILURE:|What went wrong|expected:|AssertionError" gradle-check.log \
+              | head -20 | sed 's/^/::error::/' || true
+            exit "${status}"
+          fi
 
       - name: Compilar proyecto y generar APK
         run: ./gradlew assembleDebug --stacktrace
