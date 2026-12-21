@@ -101,7 +101,22 @@ jobs:
           fi
 
       - name: Compilar proyecto y generar APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          status=0
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build.log || status=$?
+          if [ "${status}" -ne 0 ]; then
+            {
+              echo "### assembleDebug falló (exit ${status})"
+              echo '```'
+              tail -300 gradle-build.log
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            grep -E "e: |error|Error|FAILURE|Exception|FAILED|What went wrong|Caused by|CMake Error|undefined reference" gradle-build.log \
+              | grep -v "^\s*$" | tail -25 | while IFS= read -r line; do
+                  printf '::error::%s\n' "${line}"
+                done || true
+            exit "${status}"
+          fi
 
       - name: Publicar APK como artifact
         uses: actions/upload-artifact@v4
