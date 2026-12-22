@@ -48,12 +48,21 @@ Nexus Executor/
 
 Guía completa en **[docs/instalacion.md](docs/instalacion.md)**. Resumen:
 
-### Opción A — Descargar el APK de GitHub Actions (sin Android Studio)
+### Opción A — Descargar el APK de GitHub Releases (sin Android Studio)
 
-1. Abre la pestaña **Actions** del repositorio → workflow **CI** → último run verde.
-2. En **Artifacts** descarga `NexusExecutor-debug-<sha>`.
-3. Instala el APK en tu dispositivo Android (8.0+, API 26+ recomendado; mínimo API 24).
+1. Abre la pestaña **Releases** → `…/releases` y descarga
+   `NexusExecutor-<tag>-release.apk` del release más reciente.
+2. Instala el APK en tu dispositivo Android (8.0+, API 26+ recomendado; mínimo API 24).
    Activar “Instalar apps de orígenes desconocidos” cuando lo pida el sistema.
+3. El release está **firmado con clave estable** → las siguientes versiones se instalan
+   encima sin desinstalar.
+
+**Publicar una release** (lo hace el workflow `Release APK`):
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1     # por tag
+# o bien: Actions → Release APK → Run workflow (manual, tag opcional)
+```
 
 ### Opción B — Compilar localmente
 

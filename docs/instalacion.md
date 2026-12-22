@@ -14,17 +14,23 @@
 
 ---
 
-## Opción A — Instalar el APK publicado por GitHub Actions
+## Opción A — Instalar el APK desde GitHub Releases
 
-1. En GitHub, entra a la pestaña **Actions** del repositorio.
-2. Selecciona el workflow **CI** y el run más reciente en `main` (check verde ✅).
-3. En la sección **Artifacts** descarga `NexusExecutor-debug-<sha>`.
-4. Transfiere el `.apk` a tu teléfono y ábrelo.
-5. Si Android lo bloquea, activa **“Instalar apps desconocidas”** para tu gestor de archivos/navegador.
-6. Abre **Nexus Executor**. En la primera ejecución se crea el proyecto
-   “Mis scripts” y un script de ejemplo.
+1. Abre la pestaña **Releases** del repositorio
+   (`https://github.com/lyanvalentinmail-prog/KyrinExecutor/releases`).
+2. Descarga el asset `NexusExecutor-<tag>-release.apk` del release más reciente.
+3. Instálalo en tu dispositivo Android 7.0+ (API 24+). Si el sistema lo pide,
+   activa “Instalar apps de orígenes desconocidas” para tu gestor de archivos.
+4. El APK de release está **firmado con clave estable**: puedes instalar nuevas
+   versiones encima de las anteriores sin desinstalar.
 
-> Los artifacts de GitHub requieren iniciar sesión en la cuenta del repositorio.
+Los releases se publican automáticamente desde GitHub Actions:
+
+- **Por tag**: `git tag v1.0.1 && git push origin v1.0.1` → workflow *Release APK*.
+- **Manual**: pestaña Actions → *Release APK* → *Run workflow* (tag opcional).
+
+También puedes descargar builds de prueba desde **Actions → CI → Artifacts**
+(`NexusExecutor-debug-<sha>`, APK de debug sin firma de release).
 
 ---
 
