@@ -163,4 +163,8 @@ class EditorViewModel(
     fun toggleConsoleReset() {
         engine.reset()
     }
+
+    private companion object {
+        const val TAG = "EDITOR"
+    }
 }
