@@ -1,0 +1,141 @@
+name: CI
+
+# Compila el proyecto al actualizar main (y en el branch de desarrollo),
+# verifica Kotlin (Android Lint + unit tests), compila C++, integra la VM de Luau,
+# genera el APK y lo publica como artifact.
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LUAU_TAG: "0.751"
+  NDK_VERSION: "26.3.11579264"
+  CMAKE_VERSION: "3.22.1"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1) Compilar C++ + integrar Luau VM + ejecutar tests del motor (host, sin Android)
+  # ---------------------------------------------------------------------------
+  native-engine:
+    name: Compilar C++ e integrar Luau
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Integrar Luau ${{ env.LUAU_TAG }} (fetch fijado)
+        run: ./scripts/fetch_luau.sh
+
+      - name: Compilar motor nativo + Luau VM
+        run: |
+          cmake -S native/tests -B native/tests/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build native/tests/build --parallel
+
+      - name: Ejecutar tests del motor de ejecución
+        run: native/tests/build/engine_tests
+
+  # ---------------------------------------------------------------------------
+  # 2) Verificar Kotlin (Android Lint + unit tests) y generar el APK
+  # ---------------------------------------------------------------------------
+  android:
+    name: Verificar Kotlin y generar APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Gradle (wrapper + caché)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Instalar NDK ${{ env.NDK_VERSION }} y CMake ${{ env.CMAKE_VERSION }}
+        run: |
+          SDKMANAGER=""
+          if command -v sdkmanager >/dev/null 2>&1; then
+            SDKMANAGER="sdkmanager"
+          elif [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          elif [ -x "${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ -z "${SDKMANAGER}" ]; then
+            echo "sdkmanager no encontrado" >&2
+            exit 1
+          fi
+          yes | ${SDKMANAGER} --licenses > /dev/null || true
+          ${SDKMANAGER} --install "ndk;${NDK_VERSION}" "cmake;${CMAKE_VERSION}"
+
+      - name: Integrar Luau ${{ env.LUAU_TAG }} (fetch fijado)
+        run: ./scripts/fetch_luau.sh
+
+      # En fallo, la salida de Gradle se publica como anotaciones + step summary.
+      - name: Verificar Kotlin (Android Lint + unit tests)
+        run: |
+          set -o pipefail
+          status=0
+          ./gradlew lintDebug testDebugUnitTest --stacktrace 2>&1 | tee gradle-check.log || status=$?
+          if [ "${status}" -ne 0 ]; then
+            {
+              echo "### Verificación Kotlin falló (exit ${status})"
+              echo '```'
+              tail -250 gradle-check.log
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            grep -E "e: |FAILED|FAILURE|error|Error|Exception|expected|What went wrong|Caused by" gradle-check.log \
+              | grep -v "^\s*$" | tail -25 | while IFS= read -r line; do
+                  printf '::error::%s\n' "${line}"
+                done || true
+            exit "${status}"
+          fi
+
+      - name: Compilar proyecto y generar APK
+        run: |
+          set -o pipefail
+          status=0
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee gradle-build.log || status=$?
+          if [ "${status}" -ne 0 ]; then
+            {
+              echo "### assembleDebug falló (exit ${status})"
+              echo '```'
+              tail -300 gradle-build.log
+              echo '```'
+            } >> "${GITHUB_STEP_SUMMARY}"
+            grep -E "e: |FAILED|FAILURE|error|Error|Exception|What went wrong|Caused by|CMake Error|undefined reference|Killed" gradle-build.log \
+              | grep -v "^\s*$" | tail -25 | while IFS= read -r line; do
+                  printf '::error::%s\n' "${line}"
+                done || true
+            exit "${status}"
+          fi
+          APK_LIST="$(find app/build/outputs -type f -name '*.apk' 2>/dev/null | tr '\n' ' ')"
+          printf '::notice::APK generados: %s\n' "${APK_LIST:-NINGUNO}"
+
+      - name: Publicar APK como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NexusExecutor-debug-${{ github.sha }}
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar reporte de Lint como artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: "**/build/reports/lint-results*.html"
+          if-no-files-found: ignore
+          retention-days: 14
