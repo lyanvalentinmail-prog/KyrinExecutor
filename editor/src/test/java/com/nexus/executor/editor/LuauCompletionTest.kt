@@ -12,7 +12,7 @@ class LuauCompletionTest {
     @Test
     fun `extracts identifier prefix before cursor`() {
         assertEquals("pri", LuauCompletion.prefixAt("print", 3))
-        assertEquals("nt", LuauCompletion.prefixAt("local count", 11))
+        assertEquals("count", LuauCompletion.prefixAt("local count", 11))
         assertEquals("", LuauCompletion.prefixAt("local ", 6))
         assertEquals("", LuauCompletion.prefixAt("", 0))
     }
