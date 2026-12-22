@@ -45,7 +45,7 @@ class ScriptsViewModel(
         if (name.isBlank()) return
         repository.createProject(name)
         refresh()
-        console.info(TAG, "Proyecto creado: $name.trim()")
+        console.info(TAG, "Proyecto creado: ${name.trim()}")
     }
 
     fun renameProject(projectId: String, name: String) {
