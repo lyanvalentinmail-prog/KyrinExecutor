@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roblox_match_description">Detecta cuándo estás en una partida de Roblox para mostrar la bola flotante de Nexus Executor. Solo se lee el nombre del paquete y de la ventana activa; no se recoge contenido de pantalla ni datos personales.</string>
+    <string name="overlay_channel_name">Bola flotante</string>
+    <string name="overlay_notification_title">Bola flotante activa</string>
+    <string name="overlay_notification_text">Se muestra cuando estás en una partida de Roblox</string>
+</resources>

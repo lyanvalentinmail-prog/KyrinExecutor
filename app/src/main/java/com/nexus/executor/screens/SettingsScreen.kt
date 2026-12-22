@@ -1,5 +1,9 @@
 package com.nexus.executor.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,19 +17,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.nexus.executor.SettingsViewModel
 import com.nexus.executor.config.NexusConfig
+import com.nexus.executor.overlay.OverlayController
 import com.nexus.executor.ui.components.NexusBadge
 import com.nexus.executor.ui.components.NexusCard
 import com.nexus.executor.ui.components.SectionHeader
 import com.nexus.executor.ui.theme.LevelError
+import com.nexus.executor.ui.theme.LevelWarn
 import com.nexus.executor.ui.theme.TextSecondary
+import com.nexus.executor.ui.theme.TextTertiary
 import com.nexus.executor.ui.theme.VioletPrimary
 import kotlin.math.roundToInt
 
@@ -120,6 +138,11 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 
         Spacer(Modifier.height(8.dp))
 
+        // --- Floating overlay (ball over Roblox) ---
+        OverlaySettingsCard()
+
+        Spacer(Modifier.height(8.dp))
+
         // --- Maintenance ---
         SectionHeader("Mantenimiento")
         NexusCard {
@@ -176,5 +199,134 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+/**
+ * Overlay section: enable/disable the floating ball, grant the two system
+ * permissions it needs and tune when it appears. State is re-read on every
+ * resume because the user may return from the system settings screens.
+ */
+@Composable
+private fun OverlaySettingsCard() {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var stateTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) stateTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val enabled = remember(stateTick) { OverlayController.isEnabled(context) }
+    val canOverlay = remember(stateTick) { OverlayController.hasOverlayPermission(context) }
+    val detectionOn = remember(stateTick) { OverlayController.isMatchDetectionEnabled(context) }
+    val lastWindow = remember(stateTick) { OverlayController.lastRobloxWindow(context) }
+    val showInMenu by OverlayController.showInMenu.collectAsState()
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { /* The FGS notification stays visible in Task Manager either way. */ }
+
+    SectionHeader("Bola flotante")
+    NexusCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Bola flotante", style = MaterialTheme.typography.titleMedium)
+            Switch(
+                checked = enabled,
+                onCheckedChange = { value ->
+                    OverlayController.setEnabled(context, value)
+                    if (value && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    stateTick++
+                },
+            )
+        }
+        Text(
+            text = "Al entrar en una partida de Roblox aparece una bola violeta arrastrable; " +
+                "al tocarla se abre el executor flotante (X para cerrar). Los scripts se " +
+                "ejecutan en el motor de Nexus: la bola flota sobre Roblox pero no modifica el juego.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary,
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Superponer sobre otras apps", style = MaterialTheme.typography.bodyMedium)
+            NexusBadge(if (canOverlay) "Otorgado" else "Falta")
+        }
+        if (!canOverlay) {
+            TextButton(onClick = { context.startActivity(OverlayController.overlayPermissionIntent(context)) }) {
+                Text("Conceder permiso", color = VioletPrimary)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Detección de partida", style = MaterialTheme.typography.bodyMedium)
+            NexusBadge(if (detectionOn) "Activa" else "Inactiva")
+        }
+        if (!detectionOn) {
+            TextButton(onClick = { context.startActivity(OverlayController.accessibilitySettingsIntent()) }) {
+                Text("Activar detección (accesibilidad)", color = VioletPrimary)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Mostrar también en el menú", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "La bola aparece con Roblox abierto, no solo en partida.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                )
+            }
+            Switch(
+                checked = showInMenu,
+                onCheckedChange = { OverlayController.setShowInMenu(context, it) },
+            )
+        }
+
+        if (enabled && !canOverlay) {
+            Text(
+                text = "Falta el permiso de superponer apps: la bola no se mostrará.",
+                style = MaterialTheme.typography.labelSmall,
+                color = LevelWarn,
+            )
+        }
+        if (enabled && canOverlay && !detectionOn && !showInMenu) {
+            Text(
+                text = "Sin la detección de partida la bola no aparecerá.",
+                style = MaterialTheme.typography.labelSmall,
+                color = LevelWarn,
+            )
+        }
+        lastWindow?.let { window ->
+            Text(
+                text = "Última ventana de Roblox: $window",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextTertiary,
+            )
+        }
     }
 }

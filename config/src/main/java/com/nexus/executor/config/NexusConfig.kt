@@ -6,8 +6,19 @@ package com.nexus.executor.config
  */
 object NexusConfig {
     const val APP_NAME = "Nexus Executor"
-    const val VERSION_NAME = "1.0.0"
-    const val VERSION_CODE = 1
+    const val VERSION_NAME = "1.1.0"
+    const val VERSION_CODE = 2
+
+    // --- Floating overlay (Roblox detection) ---
+    /** Package of the official Roblox Android client. */
+    const val ROBLOX_PACKAGE = "com.roblox.client"
+
+    /**
+     * Lowercase fragments of Roblox window/activity class names that mean a match is
+     * running (verified against real Roblox manifests: `startup.MainGameActivity`).
+     * Any other Roblox window (splash, login, menus) counts as "not in a match".
+     */
+    val ROBLOX_GAME_WINDOW_HINTS = listOf("maingame", "gameplay")
 
     /** Official Luau version vendored by scripts/fetch_luau.sh. */
     const val LUAU_VERSION = "0.751"
