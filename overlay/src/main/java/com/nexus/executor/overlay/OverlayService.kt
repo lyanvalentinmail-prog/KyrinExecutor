@@ -26,13 +26,13 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.ViewTreeLifecycleOwner
-import androidx.lifecycle.ViewTreeViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.ViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.nexus.executor.ui.theme.NexusTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
@@ -249,8 +249,8 @@ class OverlayService : LifecycleService() {
         if (executorView != null) return
         val owners = ServiceOwners(this).also { it.attach() }
         val view = ComposeView(ContextThemeWrapper(this, R.style.Theme_NexusOverlay))
-        ViewTreeLifecycleOwner.set(view, this)
-        ViewTreeViewModelStoreOwner.set(view, owners)
+        view.setViewTreeLifecycleOwner(this)
+        view.setViewTreeViewModelStoreOwner(owners)
         view.setViewTreeSavedStateRegistryOwner(owners)
         view.setContent {
             NexusTheme {

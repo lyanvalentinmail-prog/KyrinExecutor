@@ -92,7 +92,7 @@ object OverlayController {
     /** Intent that opens the "draw over other apps" system screen for this app. */
     fun overlayPermissionIntent(context: Context): Intent =
         Intent(
-            PlatformSettings.ACTION_MANAGE_OVERLAY_PERMISSION_REQUEST,
+            PlatformSettings.ACTION_MANAGE_OVERLAY_PERMISSION,
             android.net.Uri.parse("package:${context.packageName}"),
         )
 
