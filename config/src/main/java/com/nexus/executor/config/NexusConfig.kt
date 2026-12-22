@@ -34,7 +34,8 @@ object NexusConfig {
     const val CONSOLE_MAX_ENTRIES = 1_000
 
     // --- Scripts ---
-    const val SCRIPT_EXTENSIONS = listOf("lua", "luau")
+    // Not `const`: only primitives and String can be compile-time constants.
+    val SCRIPT_EXTENSIONS = listOf("lua", "luau")
     const val DEFAULT_SCRIPT_EXTENSION = "luau"
     const val DEFAULT_SCRIPT_NAME = "script"
     const val DEFAULT_PROJECT_NAME = "Mis scripts"
