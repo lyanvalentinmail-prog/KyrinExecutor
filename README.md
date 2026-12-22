@@ -20,6 +20,7 @@ un motor de ejecución basado en la **VM oficial de Luau** compilada con C++ / A
 | Consola | Registros info/resultado/aviso/error, filtros por nivel, historial (1000 entradas), limpieza |
 | Scripts | Proyectos, crear/renombrar/eliminar, guardar/abrir, recientes, **importar** `.lua`/`.luau` y **exportar** por SAF (sin permisos) |
 | Ajustes | Timeout 1–60 s, memoria 16–512 MB, limpiar consola, reiniciar motor, acerca de |
+| Bola flotante | Estilo Delta: **bola violeta arrastrable** que aparece al entrar en una partida de Roblox (detección por servicio de accesibilidad), al tocarla se abre el **executor flotante** con editor/scripts/consola y **X para cerrar**; ejecuta en el motor de Nexus sin modificar Roblox |
 | CI | GitHub Actions: compilar C++, integrar Luau (fetch fijado), verificar Kotlin (lint + tests), generar APK, publicarlo como artifact |
 
 ---
@@ -38,6 +39,7 @@ Nexus Executor/
 ├── native/        # Código C++: motor (kyrin_engine), puente JNI y CMake
 │   └── src/main/cpp/luau/   # VM oficial de Luau (fetch, git-ignored)
 ├── config/        # NexusConfig: límites, versiones, constantes
+├── overlay/       # Bola flotante: servicio de ventana, detección de partidas de Roblox, ventana Compose (+ tests)
 ├── scripts/       # fetch_luau.sh (integración fijada), test_native.sh
 └── .github/workflows/build.yml
 ```

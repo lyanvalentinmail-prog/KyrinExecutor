@@ -34,6 +34,29 @@ También puedes descargar builds de prueba desde **Actions → CI → Artifacts*
 
 ---
 
+## Bola flotante sobre Roblox (overlay)
+
+La app puede flotar sobre Roblox con una **bola arrastrable** que abre el executor
+(ventana con X para cerrar). Configúrala desde **Ajustes → Bola flotante**:
+
+1. Activa el **switch de la bola flotante**.
+2. **Concede “Superponer sobre otras apps”** (pantalla del sistema).
+3. **Activa la detección de partida** (Ajustes de accesibilidad → Nexus Executor →
+   activar). La detección solo lee el nombre de la ventana activa; no recoge contenido.
+4. Entra a una partida de Roblox: aparece la bola. **Tócala** para abrir el executor;
+   **arrastrala** para moverla; la **X** cierra la ventana (la bola queda).
+
+Notas:
+
+- Si la detección de partida no está activa, puedes usar **“Mostrar también en el
+  menú”** para que la bola aparezca con Roblox abierto.
+- “Última ventana de Roblox” en Ajustes muestra qué ventana detectó (útil para
+  ajustar la detección).
+- Los scripts se ejecutan en el motor de Nexus; la bola es un asistente flotante
+  y **no modifica Roblox**.
+
+---
+
 ## Opción B — Compilar desde el código fuente
 
 ### 1. Clonar
