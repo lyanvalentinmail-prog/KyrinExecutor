@@ -103,7 +103,7 @@ jobs:
       - name: Compilar proyecto y generar APK
         run: |
           status=0
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee gradle-build.log || status=$?
+          ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee gradle-build.log || status=$?
           if [ "${status}" -ne 0 ]; then
             {
               echo "### assembleDebug falló (exit ${status})"
@@ -111,18 +111,24 @@ jobs:
               tail -300 gradle-build.log
               echo '```'
             } >> "${GITHUB_STEP_SUMMARY}"
-            grep -E "e: |error|Error|FAILURE|Exception|FAILED|What went wrong|Caused by|CMake Error|undefined reference" gradle-build.log \
+            grep -E "e: |error|Error|FAILURE|Exception|FAILED|What went wrong|Caused by|CMake Error|undefined reference|Killed" gradle-build.log \
               | grep -v "^\s*$" | tail -25 | while IFS= read -r line; do
                   printf '::error::%s\n' "${line}"
                 done || true
             exit "${status}"
           fi
+          APK_LIST="$(find app/build/outputs -type f \( -name '*.apk' -o -name '*.aar' \) 2>/dev/null | tr '\n' ' ')"
+          echo "APK_LIST=${APK_LIST}" >> "${GITHUB_ENV}"
+          printf '::notice::outputs de build: %s\n' "${APK_LIST:-NINGUNO}"
+          find app/build/outputs -maxdepth 4 -type d 2>/dev/null | sed 's/^/DIR: /' | head -30
 
       - name: Publicar APK como artifact
         uses: actions/upload-artifact@v4
         with:
           name: NexusExecutor-debug-${{ github.sha }}
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/**/*.apk
+            app/build/outputs/apk/**/output-metadata.json
           if-no-files-found: error
           retention-days: 30
 
