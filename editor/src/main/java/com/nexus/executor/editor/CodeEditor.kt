@@ -57,9 +57,10 @@ object EditorMetrics {
  * cursor-follow scrolling and inline autocompletion.
  *
  * Layout: a vertical scroll container holds [gutter + code area]; the code area is a
- * [BasicTextField] with `softWrap = false` so one logical line == one visual line and
- * the gutter never drifts. The field scrolls horizontally internally (cursor-follow);
- * vertical follow-up is implemented explicitly against the outer scroll state.
+ * [BasicTextField] measured with unbounded width inside a horizontal scroll container,
+ * so lines never soft-wrap: one logical line == one visual line and the gutter never
+ * drifts. Cursor follow-up (vertical + horizontal) is implemented explicitly against
+ * the outer scroll states.
  */
 @Composable
 fun LuauCodeEditor(
@@ -69,11 +70,13 @@ fun LuauCodeEditor(
     showCompletions: Boolean = true,
 ) {
     val scrollState = rememberScrollState()
+    val hScrollState = rememberScrollState()
     val density = LocalDensity.current
     val lineHeightPx = with(density) { EditorMetrics.LineHeight.toPx() }
     val lineHeightDp = with(density) { lineHeightPx.toDp() }
 
     var viewportHeightPx by remember { mutableIntStateOf(0) }
+    var viewportWidthPx by remember { mutableIntStateOf(0) }
 
     val lineCount = value.text.count { it == '\n' } + 1
     val fieldHeightDp = with(density) { (lineCount * lineHeightPx).toDp() }
@@ -106,7 +109,7 @@ fun LuauCodeEditor(
     }
 
     // --- Keep the cursor line visible while typing/navigating ---
-    LaunchedEffect(value.selection.min, lineCount, viewportHeightPx) {
+    LaunchedEffect(value.selection.min, lineCount, viewportHeightPx, viewportWidthPx) {
         if (viewportHeightPx <= 0) return@LaunchedEffect
         val textBefore = value.text.substring(0, value.selection.min.coerceAtMost(value.text.length))
         val lineIndex = textBefore.count { it == '\n' }
@@ -117,6 +120,21 @@ fun LuauCodeEditor(
             lineTop < current -> scrollState.animateScrollTo(lineTop)
             lineBottom > current + viewportHeightPx ->
                 scrollState.animateScrollTo(lineBottom - viewportHeightPx)
+        }
+
+        // Horizontal follow: monospace advance is ~0.6em, good enough to keep the caret in view.
+        if (viewportWidthPx > 0) {
+            val charWidthPx = with(density) { EditorMetrics.FontSize.toPx() } * 0.6f
+            val column = textBefore.length - (textBefore.lastIndexOf('\n') + 1)
+            val caretX = (column * charWidthPx).toInt()
+            val hCurrent = hScrollState.value
+            when {
+                caretX < hCurrent -> hScrollState.animateScrollTo(caretX)
+                caretX + charWidthPx.toInt() > hCurrent + viewportWidthPx ->
+                    hScrollState.animateScrollTo(
+                        (caretX + charWidthPx.toInt() - viewportWidthPx).coerceAtLeast(0),
+                    )
+            }
         }
     }
 
@@ -183,28 +201,36 @@ fun LuauCodeEditor(
                         }
                     }
 
-                    // Code text field (horizontally scrollable internally, cursor-follow)
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
+                    // Code text field.
+                    // The wrapper is horizontally scrollable and measures the field with
+                    // unbounded width, so lines NEVER soft-wrap (one logical line == one
+                    // visual line) and the gutter can never drift.
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .height(fieldHeightDp)
-                            .padding(start = 8.dp, end = 16.dp),
-                        enabled = true,
-                        readOnly = false,
-                        textStyle = editorStyle,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Default,
-                        ),
-                        keyboardActions = KeyboardActions(),
-                        singleLine = false,
-                        maxLines = Int.MAX_VALUE,
-                        softWrap = false,
-                        cursorBrush = SolidColor(VioletPrimary),
-                    )
+                            .horizontalScroll(hScrollState)
+                            .onSizeChanged { viewportWidthPx = it.width },
+                    ) {
+                        BasicTextField(
+                            value = value,
+                            onValueChange = onValueChange,
+                            modifier = Modifier
+                                .height(fieldHeightDp)
+                                .padding(start = 8.dp, end = 16.dp),
+                            enabled = true,
+                            readOnly = false,
+                            textStyle = editorStyle,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Default,
+                            ),
+                            keyboardActions = KeyboardActions(),
+                            singleLine = false,
+                            maxLines = Int.MAX_VALUE,
+                            cursorBrush = SolidColor(VioletPrimary),
+                        )
+                    }
                 }
             }
         }
