@@ -120,7 +120,17 @@ jobs:
           APK_LIST="$(find app/build/outputs -type f \( -name '*.apk' -o -name '*.aar' \) 2>/dev/null | tr '\n' ' ')"
           echo "APK_LIST=${APK_LIST}" >> "${GITHUB_ENV}"
           printf '::notice::outputs de build: %s\n' "${APK_LIST:-NINGUNO}"
-          find app/build/outputs -maxdepth 4 -type d 2>/dev/null | sed 's/^/DIR: /' | head -30
+          grep -E "BUILD SUCCESSFUL|BUILD FAILED" gradle-build.log | tail -2 | while IFS= read -r line; do
+            printf '::notice::%s\n' "${line}"
+          done || true
+          grep -E "^Task :app:" gradle-build.log | tail -20 | while IFS= read -r line; do
+            printf '::notice::%s\n' "${line}"
+          done || true
+          printf '::notice::existe app/build? %s\n' "$(test -d app/build && echo SI || echo NO)"
+          printf '::notice::listado app/: %s\n' "$(ls app 2>/dev/null | tr '\n' ' ')"
+          find app/build/outputs -maxdepth 4 -type d 2>/dev/null | head -20 | while IFS= read -r line; do
+            printf '::notice::DIR %s\n' "${line}"
+          done || true
 
       - name: Publicar APK como artifact
         uses: actions/upload-artifact@v4
