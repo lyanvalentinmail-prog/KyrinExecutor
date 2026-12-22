@@ -84,6 +84,7 @@ jobs:
 
       - name: Verificar Kotlin (Android Lint + unit tests)
         run: |
+          set -o pipefail
           status=0
           ./gradlew lintDebug testDebugUnitTest --stacktrace 2>&1 | tee gradle-check.log || status=$?
           if [ "${status}" -ne 0 ]; then
@@ -102,6 +103,7 @@ jobs:
 
       - name: Compilar proyecto y generar APK
         run: |
+          set -o pipefail
           status=0
           ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee gradle-build.log || status=$?
           if [ "${status}" -ne 0 ]; then
